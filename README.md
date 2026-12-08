@@ -1,7 +1,7 @@
 # jh
 
 A CLI that fills out job applications for you. Model calls run through the Claude Code or Codex
-CLI you're already logged into, so you don't need an API key. It works on LinkedIn Easy Apply,
+CLI you're already logged into, or an Anthropic or OpenAI API key. It works on LinkedIn Easy Apply,
 Greenhouse, Lever, Ashby, Workday and plain company forms.
 
 By default it stops at the Submit button so you can check every answer. It only submits on its
@@ -12,8 +12,9 @@ edges and sites it chokes on. It's an okay starting spot, though. Issues and PRs
 
 ## Quick start
 
-You need Node 24+ and [Claude Code](https://claude.com/claude-code) (`claude`) or
-[Codex](https://github.com/openai/codex) (`codex`), logged in.
+You need Node 24+ and one of: [Claude Code](https://claude.com/claude-code) (`claude`) or
+[Codex](https://github.com/openai/codex) (`codex`) logged in, or `ANTHROPIC_API_KEY` /
+`OPENAI_API_KEY` set ([SETUP.md](SETUP.md#2-pick-how-models-run)).
 
 ```bash
 npm install -g job-harness            # 1. install
