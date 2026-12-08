@@ -3,22 +3,31 @@ import { trackChild } from "./shutdown.ts";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import Anthropic from "@anthropic-ai/sdk";
+import OpenAI from "openai";
 import { z } from "zod";
 import { models, type ModelRole } from "./config.ts";
 import { logUsage } from "./usage.ts";
 
-// One function, `llm`, that asks a model for JSON matching a zod schema. Every provider is a
-// local CLI logged into a subscription, so switching models never needs an API key.
+// One function, `llm`, that asks a model for JSON matching a zod schema. Two kinds of provider:
+//   subscription CLIs you're logged into (claude, codex, opencode): no API key, no per-token bill
+//   API keys (anthropic, openai): ANTHROPIC_API_KEY / OPENAI_API_KEY, billed per token
 
-const PROVIDERS = ["claude", "codex", "opencode"] as const;
+const PROVIDERS = ["claude", "codex", "opencode", "anthropic", "openai"] as const;
 type Provider = (typeof PROVIDERS)[number];
 export type ModelSpec = { provider: Provider; model: string; effort?: string };
 
-/** Parses `claude:opus:medium`. opencode models contain slashes, never colons. */
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+type Effort = (typeof EFFORTS)[number];
+
+/** Parses `claude:opus:medium` or `anthropic:claude-sonnet-5-5:low`. opencode models contain slashes, never colons. */
 export function parseSpec(spec: string): ModelSpec {
   const [provider, model, effort] = spec.split(":");
   if (!PROVIDERS.includes(provider as Provider) || !model) {
-    throw new Error(`Bad model spec "${spec}". Use <claude|codex|opencode>:<model>[:<effort>]`);
+    throw new Error(`Bad model spec "${spec}". Use <${PROVIDERS.join("|")}>:<model>[:<effort>]`);
+  }
+  if (effort && (provider === "anthropic" || provider === "openai") && !EFFORTS.includes(effort as Effort)) {
+    throw new Error(`Bad effort "${effort}" in "${spec}". Use one of ${EFFORTS.join(", ")}`);
   }
   return { provider: provider as Provider, model, effort };
 }
@@ -121,7 +130,50 @@ const RUNNERS: Record<Provider, Runner> = {
     args.push(fullPrompt);
     return { output: extractJson(await run("opencode", args, "", tmpdir())), tokens: NO_TOKENS };
   },
+
+  async anthropic(spec, prompt, schema) {
+    anthropicClient ??= new Anthropic({ timeout: RUN_TIMEOUT_MS });
+    const res = await anthropicClient.messages.create({
+      model: spec.model,
+      max_tokens: 16000,
+      messages: [{ role: "user", content: prompt }],
+      output_config: { format: { type: "json_schema", schema: schema as Record<string, unknown> }, ...(spec.effort && { effort: spec.effort as Effort }) },
+    });
+    if (res.stop_reason === "refusal") throw new Error(`${spec.model} declined the request`);
+    if (res.stop_reason === "max_tokens") throw new Error(`${spec.model} hit max_tokens before finishing`);
+    const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
+    const u = res.usage;
+    return {
+      output: JSON.parse(text),
+      tokens: {
+        input: u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
+        cached: u.cache_read_input_tokens ?? 0,
+        output: u.output_tokens,
+        cost: null,
+      },
+    };
+  },
+
+  async openai(spec, prompt, schema) {
+    openaiClient ??= new OpenAI({ timeout: RUN_TIMEOUT_MS });
+    const res = await openaiClient.responses.create({
+      model: spec.model,
+      input: prompt,
+      text: { format: { type: "json_schema", name: "output", schema: schema as Record<string, unknown>, strict: true } },
+      ...(spec.effort && { reasoning: { effort: spec.effort as Effort } }),
+    });
+    if (res.status === "incomplete") throw new Error(`${spec.model} stopped early: ${res.incomplete_details?.reason ?? "unknown"}`);
+    const u = res.usage;
+    return {
+      output: JSON.parse(res.output_text),
+      tokens: { input: u?.input_tokens ?? 0, cached: u?.input_tokens_details.cached_tokens ?? 0, output: u?.output_tokens ?? 0, cost: null },
+    };
+  },
 };
+
+// API clients read ANTHROPIC_API_KEY / OPENAI_API_KEY themselves, so they're only built on first use.
+let anthropicClient: Anthropic | undefined;
+let openaiClient: OpenAI | undefined;
 
 /** Pulls the last top-level JSON object out of free text. */
 export function extractJson(text: string): unknown {

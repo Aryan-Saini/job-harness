@@ -26,10 +26,13 @@ export const paths = {
 };
 
 /**
- * Model spec: `<provider>:<model>[:<effort>]`. Every provider is a CLI logged into your own
- * subscription, so nothing needs an API key except opencode (per token).
+ * Model spec: `<provider>:<model>[:<effort>]`. claude, codex and opencode are CLIs logged into
+ * your own subscription. anthropic and openai call the API with ANTHROPIC_API_KEY / OPENAI_API_KEY
+ * and bill per token.
  *   claude:opus:medium   claude:sonnet   claude:haiku
  *   codex:gpt-6.1-sol:low
+ *   anthropic:claude-haiku-5-5   anthropic:claude-sonnet-5-5:medium
+ *   openai:gpt-6.2-sol:low
  *   opencode:openrouter/z-ai/glm-5.3-flash:high
  * Override per run with `--model fill=claude:sonnet` or env `JH_MODEL_FILL=...`.
  */

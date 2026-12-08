@@ -31,15 +31,24 @@ pnpm jh --help                   # from source; use `pnpm jh` wherever this file
 
 Check: `jh` with no arguments prints the list of commands.
 
-## 2. Log in a model CLI
+## 2. Pick how models run
 
-Every model call goes through a CLI you're logged into, on your own subscription. There's no
-API key to set up. Install one and log in:
+Either a subscription you already pay for, or an API key.
+
+**Subscription (no API key).** Calls go through a CLI you're logged into:
 
 - [Claude Code](https://claude.com/claude-code): run `claude` once and follow the login.
 - [Codex](https://github.com/openai/codex): run `codex` once and follow the login.
 
 Check: `claude -p "say ok"` (or `codex exec "say ok"`) prints a reply without asking you to log in.
+
+**API key (billed per token).** Set `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` and use the
+`anthropic:` or `openai:` providers:
+
+```bash
+export ANTHROPIC_API_KEY=sk-ant-...
+jh apply <url> --model fill=anthropic:claude-haiku-5-5 --model write=anthropic:claude-sonnet-5-5 --model review=anthropic:claude-sonnet-5-5
+```
 
 The defaults use Claude: `fill` (short answers) is `claude:haiku`, `write` (free text) and
 `review` (the check before Submit) are `claude:sonnet`. If you only have Codex, pass all three
@@ -49,7 +58,7 @@ roles on each run, or change the defaults in `src/config.ts`:
 jh apply <url> --model fill=codex:gpt-6.1-sol:low --model write=codex:gpt-6.1-sol --model review=codex:gpt-6.1-sol
 ```
 
-`JH_MODEL_FILL` and `JH_MODEL_WRITE` set the first two from the environment. `jh models` shows
+`JH_MODEL_FILL`, `JH_MODEL_WRITE` and `JH_MODEL_REVIEW` set them from the environment. `jh models` shows
 what's in use.
 
 ## 3. Run `jh init`
@@ -277,12 +286,14 @@ personal data out), or apply by hand.
 
 ## Questions
 
-**Does it cost money?** Model calls run on your Claude or Codex subscription. `jh usage` shows
-tokens per model and per application. Jev bills per token, and it's cheap. opencode
-(OpenRouter) bills per token too if you pick it.
+**Does it cost money?** On a Claude or Codex subscription, no extra bill: calls count against
+its usage limits. With an API key (`anthropic:`, `openai:`), every call is billed per token.
+`jh usage` shows tokens per model and per application. Jev bills per token, and it's cheap.
+opencode (OpenRouter) bills per token too if you pick it.
 
 **Which models does it use?** See step 2. A model spec looks like
-`<claude|codex|opencode>:<model>[:<effort>]`.
+`<claude|codex|opencode|anthropic|openai>:<model>[:<effort>]`. Effort for `anthropic` and
+`openai` is one of `low`, `medium`, `high`, `xhigh`, `max`.
 
 **Where's my data?** All of it is in `~/.jh` (`JH_HOME` moves it): `jh.db` (tracker, answer bank,
 settings, site logins), `runs/`, `chrome-profile/`. Site passwords are stored in plain text in
@@ -324,7 +335,7 @@ point auto mode at it.
 | `src/buttons.ts`, `src/drylock.ts` | Finds Apply / Next / Submit; dry runs can't click Submit |
 | `src/linkedin.ts`, `src/login.ts` | LinkedIn Easy Apply, site sign-in and account creation |
 | `src/jev.ts`, `src/jevfill.ts`, `src/fit.ts` | Jev calls, option picking, the fit verdict and its weights |
-| `src/llm.ts` | Runs `claude` / `codex` / `opencode` as subprocesses |
+| `src/llm.ts` | Runs `claude` / `codex` / `opencode` as subprocesses, or calls the Anthropic / OpenAI API with a key |
 | `src/review.ts` | The pre-submit check |
 | `src/runner.ts`, `src/sources/` | `jh run`: finding postings (LinkedIn, Jobright, Tsenta), queueing, claiming |
 | `src/db.ts` | The SQLite schema and queries |

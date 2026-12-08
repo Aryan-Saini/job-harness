@@ -51,6 +51,11 @@ describe("model specs", () => {
     expect(parseSpec("opencode:openrouter/z-ai/glm-5.3-flash")).toMatchObject({ model: "openrouter/z-ai/glm-5.3-flash" });
     expect(() => parseSpec("gpt-4")).toThrow();
   });
+  it("parses API key providers and rejects an effort they don't take", () => {
+    expect(parseSpec("anthropic:claude-sonnet-5-5:low")).toEqual({ provider: "anthropic", model: "claude-sonnet-5-5", effort: "low" });
+    expect(parseSpec("openai:gpt-6.2-sol")).toEqual({ provider: "openai", model: "gpt-6.2-sol", effort: undefined });
+    expect(() => parseSpec("anthropic:claude-haiku-5-5:fast")).toThrow(/effort/);
+  });
   it("pulls JSON out of chatty output", () => {
     expect(extractJson('Sure! {"a": {"b": 1}} hope that helps')).toEqual({ a: { b: 1 } });
   });
