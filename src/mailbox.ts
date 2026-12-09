@@ -1,5 +1,6 @@
 import { ImapFlow, type FetchMessageObject } from "imapflow";
 import { simpleParser } from "mailparser";
+import { createTransport } from "nodemailer";
 import { kvGet, kvSet } from "./db.ts";
 
 // The job mailbox over IMAP: a fresh address that only your applications use (SETUP.md step 10),
@@ -122,4 +123,12 @@ async function toMessage(row: FetchMessageObject): Promise<Message> {
     html: mail.html || null,
     replyTo,
   };
+}
+
+/** Sends a plain-text email from the job mailbox over SMTP (TLS, port 465 unless `smtp` names one). */
+export async function sendMail(to: string, subject: string, text: string, login = mailLogin()) {
+  if (!login) throw new Error("No job mailbox yet. Run: jh mail login");
+  const [host = "", port = "465"] = login.smtp.split(":");
+  const transport = createTransport({ host, port: Number(port), secure: true, auth: { user: login.email, pass: login.password } });
+  await transport.sendMail({ from: `jh <${login.email}>`, to, subject, text });
 }

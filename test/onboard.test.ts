@@ -28,3 +28,16 @@ describe("setupSteps", () => {
     expect(steps.find((s) => s.what === "a job mailbox")).toMatchObject({ done: false, next: expect.stringContaining("jh mail login") });
   });
 });
+
+describe("scheduleFiles", async () => {
+  const { scheduleFiles } = await import("../src/nightly.ts");
+  const cmd = { node: "/usr/local/bin/node", jh: "/opt/jh/bin/jh.js", path: "/usr/bin:/bin", home: "/home/a/.jh", log: "/home/a/.jh/nightly.log" };
+  it("runs jh nightly at the given time on launchd and systemd", () => {
+    const [plist] = scheduleFiles("launchd", "20:30", cmd);
+    expect(plist).toContain("<key>Hour</key><integer>20</integer><key>Minute</key><integer>30</integer>");
+    expect(plist).toContain("<string>nightly</string>");
+    const [service, timer] = scheduleFiles("systemd", "7:05", cmd);
+    expect(service).toContain('ExecStart="/usr/local/bin/node" "/opt/jh/bin/jh.js" nightly');
+    expect(timer).toContain("OnCalendar=*-*-* 07:05:00");
+  });
+});

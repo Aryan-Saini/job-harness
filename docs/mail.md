@@ -99,8 +99,19 @@ jh dismiss <thread>                 # hide it for good
 
 A new ask after `jh done` opens the job again. An ATS sending the same reminder again doesn't.
 
+## Every night
+
+```bash
+jh set digestTo you@everyday.example
+jh schedule install 20:30
+```
+
+`jh nightly` runs the mail pass, then emails the board to `digestTo` from the job mailbox when
+something needs you. SETUP.md step 13 has the details.
+
 ## Agents
 
 The board is plain text on purpose, so a coding agent (Claude Code, Codex) can run the pass and
-read it for you. Tell it never to run `jh done` on its own, never reply to an email and never book
-a call: those are yours.
+read it to you. `skills/job-mail/SKILL.md` in this repo is a ready skill for that: copy the folder
+into `~/.claude/skills/` or `~/.codex/skills/`. It tells the agent never to run `jh done` on its
+own, never reply to an email and never book a call. Those stay yours.

@@ -10,6 +10,7 @@ import { checkFit } from "./fit.ts";
 import { jevClient } from "./jev.ts";
 import { llm } from "./llm.ts";
 import { mailLogin } from "./mailbox.ts";
+import { isScheduled } from "./nightly.ts";
 import { listPending, resolvePending } from "./pending.ts";
 import { EEO } from "./planner.ts";
 import { profile, ruleAnswer } from "./profile.ts";
@@ -261,5 +262,6 @@ export function setupSteps(has: (cmd: string) => boolean): Step[] {
     { done: !!defaultLogin(), what: "a default login for new site accounts", next: "jh login default" },
     { done: !!mailLogin(), what: "a job mailbox", next: "make one (docs/mail.md), then jh mail login" },
     { done: count("SELECT count(*) AS n FROM applications") > 0, what: "a first application", next: "jh next (review mode: it stops at Submit)" },
+    { done: isScheduled(), what: "the nightly mail pass and board email", next: "jh set digestTo you@everyday.example && jh schedule install 20:30" },
   ];
 }

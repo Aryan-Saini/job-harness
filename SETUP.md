@@ -276,8 +276,30 @@ covers auto, the runner, and burn mode.
 
 ## 13. Every night
 
-Coming in the next section of this guide: `jh schedule install` runs the mail pass every night
-and emails you the board.
+```bash
+jh set digestTo you@everyday.example    # where the board email goes (your normal inbox)
+jh schedule install 20:30               # every day at 8:30 PM your time
+jh nightly                              # run it once now to see it work
+```
+
+Every night it runs `jh mail`, then emails you the board from the job mailbox when something
+needs you: replies owed, assessments due, calls coming up. The subject says how many, e.g.
+`jh: 2 need you, 1 call coming up`. A quiet night sends nothing (`jh set digestAlways on` to get
+one anyway). `jh digest` sends it right now.
+
+It uses launchd on macOS and a systemd user timer on Linux. The computer has to be on at that
+time, or on macOS asleep, since launchd runs a missed job when it wakes. On Windows, run jh in WSL.
+
+- `jh schedule status` shows what's installed. The log is `~/.jh/nightly.log`.
+- `jh schedule remove` stops it.
+
+**Using an agent instead?** Copy `skills/job-mail` from this repo into `~/.claude/skills/` (Claude
+Code) or `~/.codex/skills/` (Codex). Then "check my job emails" runs the pass and reads you the
+board, and "I did the Acme assessment" runs `jh done`. The skill tells the agent never to reply to
+an email, book a call or mark something done on its own.
+
+Check: `jh schedule status` says scheduled, and `jh nightly` ends with "board emailed" or
+"nothing needs you tonight".
 
 ## 14. Optional extras
 
@@ -432,6 +454,8 @@ point auto mode at it.
 | `src/applications.ts`, `src/fitlog.ts`, `src/usage.ts` | Tracker, fit-check log, token usage |
 | `src/mailbox.ts`, `src/mail.ts` | The job mailbox over IMAP; `jh mail` sorts each email and updates the tracker |
 | `src/board.ts`, `src/steps.ts` | `jh board`: which asks are still yours, calls coming up, done marks and notes |
+| `src/nightly.ts` | `jh nightly`, the board email, `jh schedule` (launchd / systemd) |
+| `skills/job-mail/` | A skill for Claude Code or Codex: run the pass, read the board, `jh done` when you say so |
 | `src/update.ts` | The once-a-day "newer version on npm" line |
 | `templates/` | What `jh init` copies into `~/.jh` |
 | `test/` | `pnpm test`: unit tests and browser tests against `test/fixtures`, no model calls |
