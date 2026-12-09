@@ -303,7 +303,14 @@ async function slot(lane, kind, n) {
   }
 }
 
-const draining = () => existsSync(`${DIR}/drain.${process.pid}`);
+/** Drain: a drain marker, or gate.json saying every account's allowance is spent (CRAZY_ALLOWANCE). */
+const draining = () => {
+  if (existsSync(`${DIR}/drain.${process.pid}`)) return true;
+  if (!gate().done) return false;
+  writeFileSync(`${DIR}/drain.${process.pid}`, "allowance spent\n");
+  log("allowance spent on every account: finishing the jobs in flight, starting nothing new");
+  return true;
+};
 const AUDITED = `${DIR}/audited.json`, AUDITS = `${DIR}/audits.log`;
 /** Failed jobs from this far back get audited (default: the last 12 hours). */
 const AUDIT_SINCE = process.env.CRAZY_AUDIT_SINCE ?? new Date(Date.now() - 12 * 3600_000).toISOString();

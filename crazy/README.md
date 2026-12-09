@@ -1,4 +1,6 @@
-# Crazy mode
+# Crazy mode (burn mode)
+
+What it is, how the spending limits work and how to pick an allowance: [docs/burn.md](../docs/burn.md).
 
 Crazy mode works through your job queue with many AI agents at once. Each agent gets its own tab in
 one shared Chrome, fills a whole application, and stops before Submit. A stronger model checks the
@@ -46,7 +48,8 @@ audit findings, hourly ──> fixer: tips in playbook.md, rules in the prompts
   `~/.jh/resumes/`. See [SETUP.md](../SETUP.md) and the [context.md guide](../docs/context.md).
 - Jobs in the queue: `jh run` finds and fit-checks postings and queues them (`jh queue`).
 - Node 24+, `sqlite3` and `curl` on your PATH, Google Chrome.
-- `claude` (Claude Code) and/or `codex` (Codex CLI), logged in. Haiku and Opus run on Claude, Luna
+- `claude` (Claude Code) and/or `codex` (Codex CLI), logged in. On macOS the gate reads Claude's
+  login from the Keychain, on Linux from `~/.claude/.credentials.json`. Haiku and Opus run on Claude, Luna
   and Sol on Codex. Several Codex accounts can share the load (CRAZY_CODEX_HOMES).
 - Optional: a separate email inbox to apply from (CRAZY_EMAIL), so confirmation mail and account
   sign-ups don't flood your own.
@@ -63,8 +66,8 @@ google-chrome --user-data-dir="$HOME/.jh/crazy-chrome" --remote-debugging-port=9
 # 2. The tab API the agents drive Chrome through (loopback only).
 node crazy/tabapi.cjs
 
-# 3. The usage gate.
-node crazy/gate.mjs
+# 3. The usage gate. Add an allowance to cap what the run spends (here 60 points per account).
+CRAZY_ALLOWANCE=60 node crazy/gate.mjs
 
 # 4. The run: minutes to run, and optionally stop after that many submissions.
 node crazy/crazy.mjs 480        # 8 hours
@@ -92,6 +95,8 @@ the jobs in flight finish first. The pid is in the run's first log line.
 | `CRAZY_CODEX` | off | `1`: Codex only (Luna fills, Sol checks) |
 | `CRAZY_CODEX_HOMES` | `CODEX_HOME` or `~/.codex` | Comma-separated Codex homes, one per account |
 | `CRAZY_CAP_5H` | `82` | Percent of each 5-hour window the gate stops at |
+| `CRAZY_ALLOWANCE` | none | Points of 5-hour usage this run may spend per account, summed across windows ([burn.md](../docs/burn.md#the-allowance-explained)). When every account's is spent, the run drains |
+| `CRAZY_HEADROOM` | `3` | Points the allowance closes early, for jobs already in flight |
 | `CRAZY_TIERS` | on | `0`: don't put new grad, intern and founding titles first |
 | `CRAZY_NOTIFY` | none | A command run as `<cmd> <title> <body>` when something needs you |
 | `CRAZY_MAIL_HINT` | none | How agents read emailed verification codes (a sentence with the command to run) |
