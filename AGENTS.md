@@ -50,6 +50,13 @@ the repo is about any one user.
 | `src/runner.ts`, `src/sources/` | `jh run`: discovery, fit check, queue, claims |
 | `src/db.ts` | SQLite schema, `kvGet` / `kvSet`, `jh sql` |
 | `src/update.ts` | Once-a-day npm version check |
+| `src/onboard.ts` | `jh roles`, `jh questions collect`, the `jh context` interview and check, the `jh init` checklist |
+| `src/mailbox.ts`, `src/mail.ts` | The job mailbox over IMAP/SMTP; the mail pass that sorts email and updates the tracker |
+| `src/board.ts`, `src/steps.ts` | `jh board`: open asks, calls, done marks, notes. `steps.ts` is pure |
+| `src/nightly.ts` | `jh nightly`, the board email, `jh schedule` (launchd / systemd) |
+| `src/failures.ts` | `jh failures` and `jh doctor` |
+| `crazy/` | Burn mode (crazy mode): agents, tab API, usage gate, allowance meter |
+| `skills/` | Skills for Claude Code / Codex users: `job-mail`, `improve-harness` |
 | `templates/` | What `jh init` copies into `~/.jh` |
 | `test/` | Vitest. `test/home` is a fake user, `test/fixtures` are saved forms |
 | `docs/`, `platforms/`, `SETUP.md` | User docs |

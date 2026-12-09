@@ -1,7 +1,7 @@
 {
   "name": "job-harness",
-  "version": "0.1.0",
-  "description": "Fills job applications on any site with your Claude or Codex subscription, and stops at Submit so you can check it.",
+  "version": "0.2.0",
+  "description": "Applies to jobs with your Claude or Codex subscription (or an API key): onboarding that writes your context, review, auto and burn modes, and a mail pass that tracks every reply.",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -16,7 +16,10 @@
     "cli",
     "claude",
     "codex",
-    "playwright"
+    "playwright",
+    "email",
+    "burn-mode",
+    "job-search"
   ],
   "engines": {
     "node": ">=24"
