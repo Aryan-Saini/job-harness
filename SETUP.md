@@ -1,6 +1,7 @@
 # Setup
 
-A guided walkthrough from nothing to your first submitted application, then troubleshooting
+A guided walkthrough from nothing to your first submitted application (see the roles, collect
+the questions their forms ask, write context.md from them, then apply), then troubleshooting
 and answers to common questions. Do the steps in order. Each one ends with a check so you know
 it worked.
 
@@ -68,8 +69,9 @@ jh init
 ```
 
 It creates `~/.jh` with a `profile.json`, a `context.md` and an empty `resumes/` folder, then
-lists what's still missing as `TODO` lines. Run it again any time to re-check. It never
-overwrites files you've already filled in. `JH_HOME` moves the folder somewhere else.
+prints a checklist of every step below with what's done and the exact command for the next one.
+Run it again any time to see where you are. It never overwrites files you've already filled in.
+`JH_HOME` moves the folder somewhere else.
 
 Check: `ls ~/.jh` shows `profile.json`, `context.md` and `resumes/`.
 
@@ -81,7 +83,7 @@ no model involved, so they come out the same every time:
 | Field | Notes |
 | --- | --- |
 | `firstName`, `lastName`, `pronouns` | As you want them on forms |
-| `email` | Goes on every form and every new site account. A separate inbox for job applications works well |
+| `email` | Goes on every form and every new site account. Use the job mailbox from step 10 |
 | `phone` | One format, e.g. `555-123-4567` |
 | `linkedin`, `github`, `website` | Full URLs. `website` falls back to `github` |
 | `address` | `region` is the province or state written out ("Ontario", "California") |
@@ -92,31 +94,40 @@ no model involved, so they come out the same every time:
 | `salary` | What to say when a posting gives no range. When it gives one, the midpoint is used |
 | `eeo` | `"decline"` picks "prefer not to say" on every demographic question. Or answer in plain words: `{ "gender": "Woman", "veteran": "Not a veteran" }` |
 
-Check: `jh login default` in step 7 reads the profile and offers your `email` as the default.
-A typo in profile.json fails with the exact field that's wrong.
+Check: `jh init` marks step 2 done. A typo in profile.json fails with the exact field that's wrong.
 
-## 5. Write context.md
-
-`~/.jh/context.md` is everything else: your experience, projects, skills, target roles, the
-answers you want reused, and how you write. The models answer every free-text question ("Why
-us?", "Tell us about a project", "How many years with React?") from this file and nothing else.
-
-Read **[docs/context.md](docs/context.md)** before you write it. It lists every section, why
-forms need it, and placeholder examples. Two rules matter most:
-
-- Keep the `## Target roles` heading. The fit check reads that section by name.
-- Write facts. If something isn't written down, the field stays empty for you. It is never
-  made up.
-
-Check: the file has a `## Target roles` section and at least one job or project with dates.
-
-## 6. Add your resume
+## 5. Add your resume
 
 Copy your resume PDF to `~/.jh/resumes/resume.pdf`. That's the default. Every other PDF in the
 folder becomes a resume id: `backend.pdf` is `--resume backend`. `jh set resume backend` makes
 it the default.
 
 Check: `jh resumes` lists it with a `*` next to the default.
+
+## 6. See the roles
+
+Tell it what to look for, then look at what that finds before anything gets filled:
+
+```bash
+jh set searches "backend engineer | full stack engineer"
+jh set locations "Canada | Remote"
+jh set maxAgeHours 72          # postings from the last 3 days (default 24)
+jh roles                       # what those searches find right now, nothing saved
+```
+
+Not the right roles? Change the searches, add words to `skipTitleWords` or companies to
+`skipCompanies` (`jh settings` lists every toggle), and run `jh roles` again. When the list looks
+like jobs you'd actually apply to:
+
+```bash
+jh roles queue                 # keeps them in the queue (fit-checked first if you have Jev)
+jh queue                       # see them
+```
+
+LinkedIn is the default source and needs no login for searching. `jh set sources "linkedin | jobright"`
+adds Jobright (log in with `jh open https://jobright.ai` first).
+
+Check: `jh queue` lists roles you want.
 
 ## 7. Logins
 
@@ -125,16 +136,89 @@ jh login default     # the email + password it uses when a site makes you create
 jh open              # opens the harness's own Chrome; log in to LinkedIn by hand, once
 ```
 
-The harness uses its own Chrome profile (`~/.jh/chrome-profile`), separate from your normal
-Chrome, so logins stick between runs. `jh open <url>` works for any other site (Workday
-tenants, SSO, job boards). `jh login set <host>` saves a different login for one site.
+Use the job mailbox address from step 10 for `jh login default` (make the mailbox first if you
+can). The harness uses its own Chrome profile (`~/.jh/chrome-profile`), separate from your normal
+Chrome, so logins stick between runs. `jh open <url>` works for any other site (Workday tenants,
+SSO, job boards). `jh login set <host>` saves a different login for one site.
 
 Check: `jh login list` shows your default login. `jh open` shows you logged in to LinkedIn.
 
-## 8. First dry run
+## 8. Collect the questions
 
-Pick a real posting you'd apply to anyway. Greenhouse and Workday forms are the most reliable
-place to start (see [platforms/](platforms/)).
+Every company asks its own questions. Before you write context.md, find out what yours ask:
+
+```bash
+jh questions collect          # dry-runs the 5 best queued roles; nothing is submitted
+jh questions collect 10       # more forms, more questions
+jh questions                  # what it couldn't answer
+```
+
+Each dry run opens the form in the harness's Chrome, fills what it can and never clicks Submit
+(step 11 explains how that's enforced). Every question it couldn't answer is saved. The roles
+stay queued for later.
+
+Check: `jh questions` lists questions. Expect plenty at first: context.md is still the template.
+
+## 9. Write context.md
+
+`~/.jh/context.md` is everything profile.json doesn't cover: your experience, projects, skills,
+target roles, stories, and how you write. The models answer every free-text question ("Why us?",
+"Tell us about a project", "How many years with React?") from this file and nothing else.
+
+The fastest way to a good one is the interview:
+
+```bash
+jh context
+```
+
+1. **Questions every application asks**: target roles, work authorization in full, location,
+   salary, start date, years per skill, every job and project, your hardest problem, a team story,
+   a failure, strengths. Write as much as you can. A paragraph beats a line, and details make
+   better answers. Enter skips one; your answers are kept, so the next `jh context` only asks
+   what's left (`--redo` starts over).
+2. **Questions the forms from step 8 asked**: each answer also goes in the answer bank, so every
+   later form that asks gets it word for word.
+3. **The write model folds it all together** with your resume and what's already in the file,
+   and writes a new context.md. It only uses what you gave it and never invents anything. The
+   old file is kept as `context.md.bak`.
+
+Then read it over, fix anything that's off, and check it:
+
+```bash
+jh context check              # what forms ask that context.md still can't answer, with a score
+```
+
+Add what it lists, by hand or with another `jh context`. **[docs/context.md](docs/context.md)**
+has every section, why forms need it, and examples. Two rules matter most:
+
+- Keep the `## Target roles` heading. The fit check reads that section by name.
+- Write facts. If something isn't written down, the field stays empty for you. It is never
+  made up.
+
+Check: `jh context check` scores 80 or more, and nothing it lists is something forms ask often.
+
+## 10. A job mailbox
+
+Make a fresh email address only for applications, for example `jane.doe.jobs@gmail.com`, and
+connect it:
+
+```bash
+jh mail login                 # the address and an app password (never your real password)
+jh mail dry                   # sort what's there, change nothing
+```
+
+From then on, `jh mail` reads every receipt, rejection, verification code and interview invite.
+It keeps the tracker current and opens "verify your email" links, and `jh board` lists only the
+emails that need you. Gmail steps, what each email does, and the board rules are in
+**[docs/mail.md](docs/mail.md)**. Step 13 runs it every night for you.
+
+Check: `jh mail dry` lists the emails in the mailbox without errors.
+
+## 11. First dry run
+
+`jh questions collect` already dry-ran a few forms. Now look closely at what one did. Pick a
+real posting you'd apply to anyway. Greenhouse and Workday forms are the most reliable place to
+start (see [platforms/](platforms/)).
 
 ```bash
 jh apply <job url> --submit dry
@@ -158,10 +242,11 @@ ls ~/.jh/runs/                     # one folder per run: <date>-<company>
 Read `answers.md` closely. A wrong answer here almost always means a missing or vague fact in
 `context.md` or `profile.json`. Fix the file, then run the dry run again.
 
-## 9. First real application
+## 12. First real application
 
 ```bash
-jh apply <job url>
+jh next                       # the best queued role, in review mode
+jh apply <job url>            # or any posting
 ```
 
 This is review mode, the default. It fills everything, runs the review model over every
@@ -174,12 +259,7 @@ answer, prints the model's answers and anything still empty, and stops at Submit
 If you change an answer in the browser before submitting, your version goes into the answer
 bank and is reused on every later form.
 
-Check: `jh tracker` shows the application. `jh show <company>` shows every answer that went in.
-
-## 10. Answer what it couldn't
-
-A required question that nothing could answer is saved as a pending question when you don't
-submit.
+A required question that nothing could answer is saved when you don't submit:
 
 ```bash
 jh questions        # what's waiting on you
@@ -189,19 +269,23 @@ jh answer "Are you willing to work weekends?" "Yes"     # or pre-answer one
 
 `jh answer` prints the `jh apply` lines to re-run the jobs that were waiting.
 
-Do a few days in review mode before you try `--submit auto`.
+Check: `jh tracker` shows the application. `jh show <company>` shows every answer that went in.
 
-## 11. Optional extras
+Do a few days in review mode before you try `--submit auto`. [docs/modes.md](docs/modes.md)
+covers auto, the runner, and burn mode.
+
+## 13. Every night
+
+Coming in the next section of this guide: `jh schedule install` runs the mail pass every night
+and emails you the board.
+
+## 14. Optional extras
 
 **Jev (recommended).** [Jev](https://typesafe.ai) makes the fast typed calls: the fit check
 (APPLY / MAYBE / SKIP), picking dropdown and radio options, and matching a reworded question to
 one you've already answered. Put a key in `~/.jh/typesafe.key` or set `TYPESAFE_API_KEY`.
 Without one, the fit check is skipped and the fill model handles everything else, which is
 slower but works.
-
-**A job mailbox.** Give applications their own address and `jh mail` keeps the tracker current
-from the email they send, and `jh board` lists the interviews, assessments and questions waiting
-on you. See [docs/mail.md](docs/mail.md).
 
 **Leave it running.** `jh run` finds new postings, fit-checks them and queues the good ones.
 See [docs/modes.md](docs/modes.md#the-runner-jh-run).
@@ -330,6 +414,7 @@ point auto mode at it.
 | File | Does |
 | --- | --- |
 | `src/cli.ts` | Every `jh` command, help text, `jh init` |
+| `src/onboard.ts` | `jh roles`, `jh questions collect`, the `jh context` interview and check, the `jh init` checklist |
 | `src/config.ts` | Paths under `~/.jh`, default models, Jev thresholds, resume lookup |
 | `src/settings.ts` | The toggles (`jh settings`) and their defaults |
 | `src/profile.ts` | Loads `profile.json`; the rules that answer name/email/address/school/start date with no model |

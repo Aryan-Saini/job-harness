@@ -2,7 +2,7 @@ import { ImapFlow, type FetchMessageObject } from "imapflow";
 import { simpleParser } from "mailparser";
 import { kvGet, kvSet } from "./db.ts";
 
-// The job mailbox over IMAP: a fresh address that only your applications use (SETUP.md step 5),
+// The job mailbox over IMAP: a fresh address that only your applications use (SETUP.md step 10),
 // signed in with an app password, never your real one. `jh mail login` saves it in kv
 // `mail-login`. The mail pass (mail.ts) reads the inbox and the sent folder through withMailbox().
 
