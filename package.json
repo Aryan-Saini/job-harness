@@ -28,7 +28,9 @@
     "bin",
     "src",
     "templates",
-    "crazy"
+    "crazy",
+    "docs",
+    "skills"
   ],
   "scripts": {
     "jh": "tsx src/cli.ts",

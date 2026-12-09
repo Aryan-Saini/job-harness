@@ -7,8 +7,9 @@ import { findApplications, isStatus, loadApplications, setStatus, STATUSES } fro
 import { apply, type SubmitMode } from "./apply.ts";
 import { ask, askHidden, openBrowser } from "./browser.ts";
 import { HOME, isResumeId, listResumes, models, paths, resumePath, TZ, type ModelRole } from "./config.ts";
-import { addNote, board, dismiss, link, loose, markDone, type BoardRow } from "./board.ts";
+import { addNote, board, boardText, dismiss, link, loose, markDone, when, type BoardRow } from "./board.ts";
 import { checkMail } from "./mail.ts";
+import { installSchedule, nightly, removeSchedule, scheduleStatus, sendDigest } from "./nightly.ts";
 import { checkContext, collectQuestions, contextInterview, findRoles, setupSteps } from "./onboard.ts";
 import { hostsFor, mailLogin, saveMailLogin, testLogin } from "./mailbox.ts";
 import { setModel, specFor } from "./llm.ts";
@@ -69,6 +70,9 @@ const HELP = `jh: job application harness
   jh mail login                Connect the job mailbox (IMAP with an app password, SETUP.md step 10)
   jh mail [dry] [--days n]     Read new job email: update the tracker, open verify links, find next steps
   jh board                     Your move, calls coming up, waiting on them
+  jh nightly                   jh mail, then email you the board when something needs you
+  jh digest                    Email the board now (to digestTo, see jh settings)
+  jh schedule install [HH:MM]  Run jh nightly every day (default 20:30). remove | status
   jh done <id|words> ["what"]  You did what they asked: closes every open ask up to now
   jh note <id|words> <text>    A dated note on a job (--by <agent> when an agent writes it)
   jh loose [days]              Next steps the mail pass couldn't tie to a job
@@ -446,33 +450,17 @@ async function main() {
       await checkMail({ dry: args.includes("dry"), days: flags.days ? Number(flags.days) : undefined });
       return;
     }
-    case "board": {
-      const rows = board();
-      const last = all<{ at: string | null }>("SELECT max(processed_at) AS at FROM mail_events")[0]?.at;
-      console.log(`mail pass last ran ${when(last) || "never (jh mail)"}\n`);
-      // Open for three weeks with nothing new is usually an old ATS nag: listed apart, never dropped.
-      const stale = (r: BoardRow) => r.open.every((o) => Date.parse(o.at) < Date.now() - 21 * 86_400_000);
-      const mine = rows.filter((r) => r.stage === "your_move" && !stale(r)).sort((x, y) => (x.deadline ?? "9").localeCompare(y.deadline ?? "9"));
-      console.log(`YOUR MOVE (${mine.length})`);
-      for (const r of mine) {
-        console.log(`- ${r.company} | ${r.title ?? ""} | ${r.status}${r.nextCall ? `  · call ${when(r.nextCall)}` : ""}\n    ${r.id}`);
-        for (const o of r.open) console.log(`    ${o.ask.padEnd(8)} ${o.subject.slice(0, 90)} (${when(o.at)})${o.deadline ? `  DUE ${o.deadline}` : ""}`);
-        printLastNote(r);
-      }
-      const calls = rows.filter((r) => r.nextCall && r.stage !== "closed").sort((x, y) => x.nextCall!.localeCompare(y.nextCall!));
-      console.log(`\nCALLS COMING UP (${calls.length})`);
-      for (const r of calls) {
-        const call = r.calls.find((c) => c.start === r.nextCall);
-        console.log(`- ${when(r.nextCall)}  ${r.company} | ${r.title ?? ""}${call?.link ? `\n    ${call.link}` : ""}`);
-        printLastNote(r);
-      }
-      const waiting = rows.filter((r) => r.stage === "waiting" && recent(r));
-      console.log(`\nWAITING ON THEM (${waiting.length})\n${waiting.map((r) => r.company).join(", ") || "none"}`);
-      const old = rows.filter((r) => r.stage === "your_move" && stale(r));
-      if (old.length) console.log(`\nSTALE: open over 3 weeks, nothing new (${old.length}): ${old.map((r) => r.company).join(", ")}\n  jh show <company> to check, jh done <company> to clear`);
-      const stray = loose(7).length;
-      if (stray) console.log(`\n${stray} loose next step${stray > 1 ? "s" : ""} not tied to a job: jh loose`);
+    case "board":
+      console.log(boardText().text);
       return;
+    case "nightly":
+      return nightly();
+    case "digest":
+      return sendDigest({ force: true });
+    case "schedule": {
+      if (args[0] === "install") return installSchedule(args[1]);
+      if (args[0] === "remove") return removeSchedule();
+      return scheduleStatus();
     }
     case "done": {
       const [query, ...note] = args;
@@ -553,18 +541,6 @@ async function mailSetup() {
   console.log(`connected (${today} email${today === 1 ? "" : "s"} today). Saved in ${paths.db}. Next: jh mail dry`);
 }
 
-/** "Wed Nov 11 2:30 PM" in your time zone. */
-function when(iso: string | null | undefined): string {
-  const t = iso ? Date.parse(iso) : NaN;
-  if (!Number.isFinite(t)) return "";
-  return new Date(t).toLocaleString("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).replace(/,/g, "").replace(":00 ", " ");
-}
-
-/** On the board while it's been active in the last three weeks or has a call coming. */
-function recent(r: BoardRow): boolean {
-  return !!r.nextCall || Math.max(Date.parse(r.date), ...r.mail.map((m) => Date.parse(m.date)).filter(Number.isFinite)) > Date.now() - 21 * 86_400_000;
-}
-
 /** The one application `query` names, or an error listing the matches. */
 function only(query: string) {
   const matches = findApplications(query);
@@ -582,12 +558,6 @@ function printConversation(c: BoardRow, count: number) {
     ...c.calls.map((k) => ({ at: Date.parse(k.start), line: `call  ${k.title}${k.link ? `  ${k.link}` : ""}` })),
   ].filter((i) => Number.isFinite(i.at)).sort((x, y) => x.at - y.at).slice(-count);
   for (const i of items) console.log(`  ${when(new Date(i.at).toISOString()).padEnd(22)} ${i.line.slice(0, 120)}`);
-}
-
-/** The newest note on a job, under its line on the board. */
-function printLastNote(r: BoardRow) {
-  const n = r.notes.at(-1);
-  if (n) console.log(`    note (${when(n.at)}, ${n.author}${r.notes.length > 1 ? `, ${r.notes.length - 1} more in jh show` : ""}): ${n.text.slice(0, 160)}`);
 }
 
 /**

@@ -1,3 +1,4 @@
+import { TZ } from "./config.ts";
 import { all, exec } from "./db.ts";
 import type { CallInfo } from "./mail.ts";
 import { steps, type Ask, type StepMail } from "./steps.ts";
@@ -103,4 +104,54 @@ export function link(threadId: string, applicationId: string): number {
   const n = all<{ n: number }>("SELECT count(*) AS n FROM mail_events WHERE thread_id = ?", threadId)[0]?.n ?? 0;
   exec(["UPDATE mail_events SET application_id = ? WHERE thread_id = ?", [applicationId, threadId]]);
   return n;
+}
+
+/** "Wed Nov 11 2:30 PM" in your time zone. */
+export function when(iso: string | null | undefined): string {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(t)) return "";
+  return new Date(t).toLocaleString("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).replace(/,/g, "").replace(":00 ", " ");
+}
+
+/** On the board while it's been active in the last three weeks or has a call coming. */
+const recent = (r: BoardRow) =>
+  !!r.nextCall || Math.max(Date.parse(r.date), ...r.mail.map((m) => Date.parse(m.date)).filter(Number.isFinite)) > Date.now() - 21 * 86_400_000;
+
+/** Open for three weeks with nothing new is usually an old ATS nag: listed apart, never dropped. */
+const stale = (r: BoardRow) => r.open.every((o) => Date.parse(o.at) < Date.now() - 21 * 86_400_000);
+
+/**
+ * The board as plain text, for `jh board` and the nightly email. `mine` and `calls` are the counts
+ * the digest's subject line uses.
+ */
+export function boardText(): { text: string; mine: number; calls: number } {
+  const rows = board();
+  const out: string[] = [];
+  const note = (r: BoardRow) => {
+    const n = r.notes.at(-1);
+    if (n) out.push(`    note (${when(n.at)}, ${n.author}${r.notes.length > 1 ? `, ${r.notes.length - 1} more in jh show` : ""}): ${n.text.slice(0, 160)}`);
+  };
+  const last = all<{ at: string | null }>("SELECT max(processed_at) AS at FROM mail_events")[0]?.at;
+  out.push(`mail pass last ran ${when(last) || "never (jh mail)"}`, "");
+  const mine = rows.filter((r) => r.stage === "your_move" && !stale(r)).sort((x, y) => (x.deadline ?? "9").localeCompare(y.deadline ?? "9"));
+  out.push(`YOUR MOVE (${mine.length})`);
+  for (const r of mine) {
+    out.push(`- ${r.company} | ${r.title ?? ""} | ${r.status}${r.nextCall ? `  · call ${when(r.nextCall)}` : ""}`, `    ${r.id}`);
+    for (const o of r.open) out.push(`    ${o.ask.padEnd(8)} ${o.subject.slice(0, 90)} (${when(o.at)})${o.deadline ? `  DUE ${o.deadline}` : ""}`);
+    note(r);
+  }
+  const calls = rows.filter((r) => r.nextCall && r.stage !== "closed").sort((x, y) => x.nextCall!.localeCompare(y.nextCall!));
+  out.push("", `CALLS COMING UP (${calls.length})`);
+  for (const r of calls) {
+    const call = r.calls.find((c) => c.start === r.nextCall);
+    out.push(`- ${when(r.nextCall)}  ${r.company} | ${r.title ?? ""}`, ...(call?.link ? [`    ${call.link}`] : []));
+    note(r);
+  }
+  const waiting = rows.filter((r) => r.stage === "waiting" && recent(r));
+  out.push("", `WAITING ON THEM (${waiting.length})`, waiting.map((r) => r.company).join(", ") || "none");
+  const old = rows.filter((r) => r.stage === "your_move" && stale(r));
+  if (old.length) out.push("", `STALE: open over 3 weeks, nothing new (${old.length}): ${old.map((r) => r.company).join(", ")}`, "  jh show <company> to check, jh done <company> to clear");
+  const stray = loose(7).length;
+  if (stray) out.push("", `${stray} loose next step${stray > 1 ? "s" : ""} not tied to a job: jh loose`);
+  return { text: out.join("\n"), mine: mine.length, calls: calls.length };
 }

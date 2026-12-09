@@ -29,6 +29,10 @@ export const DEFAULTS = {
   maxPerDay: 40,
   /** Minutes between runner sweeps. */
   intervalMinutes: 30,
+  /** Where the nightly board email goes: your everyday address. Empty sends it to the job mailbox itself. */
+  digestTo: "",
+  /** Email the board every night even when nothing needs you. */
+  digestAlways: false,
   /** Company names (case-insensitive substring) the runner never applies to. */
   skipCompanies: [] as string[],
   /** Title words (case-insensitive) that disqualify a posting before Jev is asked. */
