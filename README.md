@@ -30,6 +30,9 @@ jh next                      # apply to the best one: it fills, then stops at Su
 ## Docs
 
 - [SETUP.md](SETUP.md): step by step from nothing to your first application, plus troubleshooting
+- [docs/models.md](docs/models.md): roles, model specs, subscription vs API key, what it costs
+- [docs/burn.md](docs/burn.md): burn mode (many agents spending spare subscription usage) and
+  burn mode with an allowance
 - [docs/modes.md](docs/modes.md): every way to run it (single apply, batch, the runner, review
   and dry runs) and what each one does before it submits
 - [docs/context.md](docs/context.md): how to write `context.md`, the file every free-text answer
