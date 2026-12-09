@@ -38,6 +38,8 @@ jh next                      # apply to the best one: it fills, then stops at Su
   and `jh board` for the emails that need you
 - [platforms/](platforms/): per-site notes for Greenhouse, Workday, Ashby, Lever, LinkedIn and
   others, with success rates and known failures
+- [docs/improving.md](docs/improving.md): `jh failures`, `jh doctor`, and the loop for making it
+  apply better (with a skill that hands the loop to a coding agent)
 - [docs/failures.md](docs/failures.md): what went wrong in a 2,250-attempt overnight run
 - [AGENTS.md](AGENTS.md): for coding agents working on this repo
 

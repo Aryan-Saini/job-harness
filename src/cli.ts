@@ -10,6 +10,7 @@ import { HOME, isResumeId, listResumes, models, paths, resumePath, TZ, type Mode
 import { addNote, board, boardText, dismiss, link, loose, markDone, when, type BoardRow } from "./board.ts";
 import { checkMail } from "./mail.ts";
 import { installSchedule, nightly, removeSchedule, scheduleStatus, sendDigest } from "./nightly.ts";
+import { doctor, printFailures } from "./failures.ts";
 import { checkContext, collectQuestions, contextInterview, findRoles, setupSteps } from "./onboard.ts";
 import { hostsFor, mailLogin, saveMailLogin, testLogin } from "./mailbox.ts";
 import { setModel, specFor } from "./llm.ts";
@@ -66,6 +67,8 @@ const HELP = `jh: job application harness
   jh show <id|words>           One application in full: answers, fit, notes, history
   jh status <id|words> <status> [note]   applied, responded, interviewing, offer, rejected...
   jh usage [days]              Tokens and cost by model, purpose and run (default 30 days)
+  jh failures [days] [words]   What didn't go through, by platform and reason, with the fix for each
+  jh doctor [--no-live]        Check models, Chrome, resume, context.md, mailbox and schedule
 
   jh mail login                Connect the job mailbox (IMAP with an app password, SETUP.md step 10)
   jh mail [dry] [--days n]     Read new job email: update the tracker, open verify links, find next steps
@@ -107,6 +110,7 @@ const { values: flags, positionals } = parseArgs({
     wide: { type: "boolean", default: false },
     by: { type: "string", default: "you" },
     redo: { type: "boolean", default: false },
+    live: { type: "boolean", default: true },
     help: { type: "boolean", short: "h", default: false },
   },
 });
@@ -452,6 +456,11 @@ async function main() {
     }
     case "board":
       console.log(boardText().text);
+      return;
+    case "failures":
+      return printFailures(Number(args.find((a) => /^\d+$/.test(a)) ?? 14), args.find((a) => !/^\d+$/.test(a)));
+    case "doctor":
+      await doctor({ live: flags.live });
       return;
     case "nightly":
       return nightly();

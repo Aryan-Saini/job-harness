@@ -331,6 +331,9 @@ nothing. `JH_NO_UPDATE_CHECK=1` turns it off.
 
 ## Troubleshooting
 
+Start with `jh doctor`: it checks every piece below in one go. `jh failures` shows what didn't go
+through and why, and [docs/improving.md](docs/improving.md) is the loop for fixing it.
+
 These come from real failures, most of them from a 2,250-attempt overnight run. The full
 numbers are in [docs/failures.md](docs/failures.md).
 
@@ -454,6 +457,8 @@ point auto mode at it.
 | `src/applications.ts`, `src/fitlog.ts`, `src/usage.ts` | Tracker, fit-check log, token usage |
 | `src/mailbox.ts`, `src/mail.ts` | The job mailbox over IMAP; `jh mail` sorts each email and updates the tracker |
 | `src/board.ts`, `src/steps.ts` | `jh board`: which asks are still yours, calls coming up, done marks and notes |
+| `src/failures.ts` | `jh failures` (by platform and reason) and `jh doctor` |
+| `skills/improve-harness/` | A skill for Claude Code or Codex: work through `jh failures`, fix, prove with a dry run |
 | `src/nightly.ts` | `jh nightly`, the board email, `jh schedule` (launchd / systemd) |
 | `skills/job-mail/` | A skill for Claude Code or Codex: run the pass, read the board, `jh done` when you say so |
 | `src/update.ts` | The once-a-day "newer version on npm" line |
