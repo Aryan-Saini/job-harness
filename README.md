@@ -32,6 +32,8 @@ you `[s]ubmit / [r]escan / [q]uit`.
   and dry runs) and what each one does before it submits
 - [docs/context.md](docs/context.md): how to write `context.md`, the file every free-text answer
   comes from
+- [docs/mail.md](docs/mail.md): a job-only mailbox, the mail pass that keeps the tracker current,
+  and `jh board` for the emails that need you
 - [platforms/](platforms/): per-site notes for Greenhouse, Workday, Ashby, Lever, LinkedIn and
   others, with success rates and known failures
 - [docs/failures.md](docs/failures.md): what went wrong in a 2,250-attempt overnight run
@@ -46,6 +48,8 @@ jh apply <url> --submit auto    # submit if every required field got filled and 
 jh batch urls.txt               # one URL per line
 jh questions && jh answer       # questions it couldn't answer; each answer is reused after
 jh tracker                      # every application, newest first
+jh mail && jh board             # read job email, then see what needs you
+jh done <company> "what you did"  # close the open ask
 jh run                          # find postings, fit-check, queue (and apply, in auto mode)
 jh settings                     # every toggle
 ```

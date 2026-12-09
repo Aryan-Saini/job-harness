@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { paths } from "./config.ts";
 
 // One SQLite file (~/.jh/jh.db, or JH_DB) for the tracker, the answer bank, the site catalog,
-// settings and logins. Opened lazily on the first query.
+// settings, logins and job email (mail_events, job_notes, conversation_state). Opened lazily on the first query.
 
 export type Param = string | number | boolean | null | undefined;
 type Row = Record<string, unknown>;
@@ -59,6 +59,16 @@ CREATE TABLE IF NOT EXISTS fit_checks (
   resume TEXT, model TEXT, verdict TEXT NOT NULL, score REAL, reasons TEXT, raw TEXT, description TEXT,
   label TEXT, label_note TEXT
 );
+CREATE TABLE IF NOT EXISTS mail_events (
+  id TEXT PRIMARY KEY, thread_id TEXT, date TEXT, sender TEXT, subject TEXT, kind TEXT, confidence REAL,
+  application_id TEXT, action TEXT, processed_at TEXT, attempts INTEGER DEFAULT 1, done TEXT DEFAULT '',
+  body TEXT DEFAULT '', ask TEXT, deadline TEXT, call TEXT
+);
+CREATE INDEX IF NOT EXISTS mail_events_app ON mail_events(application_id);
+CREATE INDEX IF NOT EXISTS mail_events_thread ON mail_events(thread_id);
+CREATE TABLE IF NOT EXISTS conversation_state (application_id TEXT PRIMARY KEY, done_at TEXT);
+CREATE TABLE IF NOT EXISTS job_notes (application_id TEXT NOT NULL, at TEXT NOT NULL, author TEXT, text TEXT);
+CREATE TABLE IF NOT EXISTS mail_dismissed (thread_id TEXT PRIMARY KEY, at TEXT);
 `;
 
 const bind = (params: Param[]) => params.map((p) => (p === undefined ? null : typeof p === "boolean" ? Number(p) : p));
