@@ -17,13 +17,15 @@ You need Node 24+ and one of: [Claude Code](https://claude.com/claude-code) (`cl
 `OPENAI_API_KEY` set ([SETUP.md](SETUP.md#2-pick-how-models-run)).
 
 ```bash
-npm install -g job-harness            # 1. install
-jh init                               # 2. creates ~/.jh; fill in profile.json, context.md, resumes/
-jh apply <job url> --submit dry       # 3. fill a real form without submitting, then look at it
+npm install -g job-harness   # install
+jh init                      # creates ~/.jh and prints a checklist with the next step
+jh roles                     # see what your searches find; jh roles queue keeps them
+jh questions collect         # dry-run a few of those forms to collect what they ask
+jh context                   # an interview that writes context.md from your answers + resume
+jh next                      # apply to the best one: it fills, then stops at Submit for you
 ```
 
-When the dry run looks right, drop `--submit dry`. It fills the form, stops at Submit and asks
-you `[s]ubmit / [r]escan / [q]uit`.
+[SETUP.md](SETUP.md) walks every step with a check at the end of each.
 
 ## Docs
 

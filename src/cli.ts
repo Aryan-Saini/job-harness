@@ -9,6 +9,7 @@ import { ask, askHidden, openBrowser } from "./browser.ts";
 import { HOME, isResumeId, listResumes, models, paths, resumePath, TZ, type ModelRole } from "./config.ts";
 import { addNote, board, dismiss, link, loose, markDone, type BoardRow } from "./board.ts";
 import { checkMail } from "./mail.ts";
+import { checkContext, collectQuestions, contextInterview, findRoles, setupSteps } from "./onboard.ts";
 import { hostsFor, mailLogin, saveMailLogin, testLogin } from "./mailbox.ts";
 import { setModel, specFor } from "./llm.ts";
 import { listPending, resolvePending, type Pending } from "./pending.ts";
@@ -30,7 +31,11 @@ import { updateCheck } from "./update.ts";
 
 const HELP = `jh: job application harness
 
-  jh init                      Set up ~/.jh (profile.json, context.md, resumes/) and check what's installed
+  jh init                      Set up ~/.jh, then show the setup checklist: what's done, what's next
+  jh roles [queue]             What your searches find right now; queue keeps them for later
+  jh questions collect [n]     Dry-run n queued roles (default 5) to collect the questions their forms ask
+  jh context [--redo]          Interview: what forms ask, then context.md written from your answers + resume
+  jh context check             What forms ask that context.md can't answer yet
   jh apply <url> [options]     Fill an application (any site, LinkedIn Easy Apply included)
   jh batch <file> [options]    Apply to every URL in a file, one per line (# comments ok)
       --resume <id>            Resume to upload (default from jh settings). See \`jh resumes\`
@@ -61,7 +66,7 @@ const HELP = `jh: job application harness
   jh status <id|words> <status> [note]   applied, responded, interviewing, offer, rejected...
   jh usage [days]              Tokens and cost by model, purpose and run (default 30 days)
 
-  jh mail login                Connect the job mailbox (IMAP with an app password, SETUP.md step 5)
+  jh mail login                Connect the job mailbox (IMAP with an app password, SETUP.md step 10)
   jh mail [dry] [--days n]     Read new job email: update the tracker, open verify links, find next steps
   jh board                     Your move, calls coming up, waiting on them
   jh done <id|words> ["what"]  You did what they asked: closes every open ask up to now
@@ -97,6 +102,7 @@ const { values: flags, positionals } = parseArgs({
     json: { type: "boolean", default: false },
     wide: { type: "boolean", default: false },
     by: { type: "string", default: "you" },
+    redo: { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
   },
 });
@@ -112,7 +118,7 @@ async function main() {
   }
   // Flags win for this run; otherwise the toggles (jh settings) decide. Only commands that
   // apply read the toggles.
-  const needsToggles = ["apply", "batch", "fit", "next", "run"].includes(command ?? "");
+  const needsToggles = ["apply", "batch", "fit", "next", "run"].includes(command ?? "") || (command === "questions" && args[0] === "collect");
   const toggles = needsToggles ? settings() : DEFAULTS;
   const resume = flags.resume ?? toggles.resume;
   if (needsToggles && !isResumeId(resume)) throw new Error(`No resume "${resume}" in ${paths.resumes}. Options: ${listResumes().join(", ") || "none yet, add a PDF"} (jh set resume <id>)`);
@@ -187,7 +193,15 @@ async function main() {
         console.log(`${s.site.padEnd(28)} ${String(s.applications).padStart(3)} applied  ${Object.keys(s.questions).length} questions  last ${s.lastUsed}`);
       }
       return;
+    case "roles":
+      await findRoles({ queue: args[0] === "queue", headless: flags.headless || undefined, cdp: flags.cdp });
+      return;
+    case "context":
+      if (args[0] === "check") await checkContext();
+      else await contextInterview({ redo: flags.redo });
+      return;
     case "questions": {
+      if (args[0] === "collect") return collectQuestions(Number(args[1] ?? 5), browser);
       if (!args[0]) {
         const pending = listPending();
         console.log(pending.length ? "Waiting on you (jh answer):" : "Nothing waiting on you.");
@@ -577,8 +591,8 @@ function printLastNote(r: BoardRow) {
 }
 
 /**
- * Creates ~/.jh from the templates (never overwriting what's there) and reports which of the
- * tools the harness shells out to are installed.
+ * Creates ~/.jh from the templates (never overwriting what's there), reports which tools are
+ * installed, and prints the setup checklist with the next step. Safe to run again anytime.
  */
 function init() {
   mkdirSync(paths.resumes, { recursive: true });
@@ -598,22 +612,18 @@ function init() {
     }
   };
   const jevKey = !!process.env.TYPESAFE_API_KEY || existsSync(paths.typesafeKey);
-  const checks: [boolean, string, string][] = [
-    [has("claude") || has("codex") || has("opencode"), "a model CLI (claude, codex or opencode)", "install Claude Code (claude) or Codex (codex) and log in"],
-    [has("pdftotext", "-v"), "pdftotext (reads your resume for the fit check)", "brew install poppler / apt install poppler-utils"],
+  const tools: [boolean, string, string][] = [
+    [has("pdftotext", "-v"), "pdftotext (reads your resume)", "brew install poppler / apt install poppler-utils"],
     [jevKey, "Jev key (optional: fit checks and faster option picks)", `get one at typesafe.ai, then put it in ${paths.typesafeKey}`],
-    [listResumes().length > 0, "a resume PDF", `copy yours to ${join(paths.resumes, "resume.pdf")}`],
   ];
   console.log("");
-  for (const [ok, what, fix] of checks) console.log(`  ${ok ? "ok  " : "TODO"}  ${what}${ok ? "" : `\n        ${fix}`}`);
-  console.log(`
-Next:
-  1. Fill in ${paths.profile} (every form reads it) and ${paths.context} (everything else about you)
-  2. jh login default          the email and password used when a site wants an account
-  3. jh open                   log in to LinkedIn in the harness's browser, once
-  4. jh apply <job url>        fills the form and stops at Submit so you can check it
-
-Everything lives in ${HOME} (JH_HOME moves it).`);
+  for (const [ok, what, fix] of tools) console.log(`  ${ok ? "ok  " : "TODO"}  ${what}${ok ? "" : `\n        ${fix}`}`);
+  const steps = setupSteps((cmd) => has(cmd));
+  console.log(`\nSetup (${steps.filter((s) => s.done).length}/${steps.length}, SETUP.md has each step in full):`);
+  steps.forEach((s, i) => console.log(`  ${s.done ? "done" : "    "}  ${String(i + 1).padStart(2)}. ${s.what}${s.done ? "" : `\n              ${s.next}`}`));
+  const next = steps.find((s) => !s.done);
+  console.log(next ? `\nNext: ${next.next}\nRun jh init again anytime to see where you are.` : "\nAll set. jh board shows what needs you; docs/modes.md covers running it unattended.");
+  console.log(`Everything lives in ${HOME} (JH_HOME moves it).`);
 }
 
 main().catch((e: Error) => {
