@@ -199,6 +199,10 @@ one you've already answered. Put a key in `~/.jh/typesafe.key` or set `TYPESAFE_
 Without one, the fit check is skipped and the fill model handles everything else, which is
 slower but works.
 
+**A job mailbox.** Give applications their own address and `jh mail` keeps the tracker current
+from the email they send, and `jh board` lists the interviews, assessments and questions waiting
+on you. See [docs/mail.md](docs/mail.md).
+
 **Leave it running.** `jh run` finds new postings, fit-checks them and queues the good ones.
 See [docs/modes.md](docs/modes.md#the-runner-jh-run).
 
@@ -341,6 +345,8 @@ point auto mode at it.
 | `src/db.ts` | The SQLite schema and queries |
 | `src/answers.ts`, `src/pending.ts`, `src/sites.ts` | Answer bank, unanswered questions, per-site question catalog |
 | `src/applications.ts`, `src/fitlog.ts`, `src/usage.ts` | Tracker, fit-check log, token usage |
+| `src/mailbox.ts`, `src/mail.ts` | The job mailbox over IMAP; `jh mail` sorts each email and updates the tracker |
+| `src/board.ts`, `src/steps.ts` | `jh board`: which asks are still yours, calls coming up, done marks and notes |
 | `src/update.ts` | The once-a-day "newer version on npm" line |
 | `templates/` | What `jh init` copies into `~/.jh` |
 | `test/` | `pnpm test`: unit tests and browser tests against `test/fixtures`, no model calls |
